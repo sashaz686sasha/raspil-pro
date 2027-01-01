@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Распил Про — калькулятор линейного раскроя</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --card: #ffffff;
+      --text: #181a1f;
+      --muted: #5c6370;
+      --line: #e1e4ea;
+      --accent: #1f6feb;
+      --accent-soft: #eef5ff;
+      --ok: #1a7f37;
+      --warn: #9a6700;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    h1 { margin: 0 0 6px; font-size: 24px; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, button, textarea {
+      font: inherit;
+    }
+    input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn.small { padding: 4px 8px; font-size: 12px; }
+    .btn.danger { color: #b42318; }
+    .parts-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .part-item {
+      display: grid;
+      grid-template-columns: 1fr 80px auto;
+      gap: 8px;
+      align-items: center;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fafbfc;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: var(--accent-soft);
+    }
+    .stat .k { font-size: 12px; color: var(--muted); }
+    .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .board {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .board-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .bar {
+      display: flex;
+      height: 34px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1px solid #cbd2dc;
+      background: repeating-linear-gradient(
+        45deg,
+        #f1f3f6,
+        #f1f3f6 8px,
+        #e5e9f0 8px,
+        #e5e9f0 16px
+      );
+    }
+    .seg {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: #fff;
+      padding: 0 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-right: 2px solid #fff;
+    }
+    .kerf {
+      width: 3px;
+      background: #181a1f;
+      flex: 0 0 auto;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .msg {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--ok);
+      min-height: 18px;
+    }
+    .warn { color: var(--warn); }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; }
+      .card { border: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Распил Про</h1>
+    <p class="sub">Калькулятор линейного раскроя доски и профиля (аналог SmartCut) с учётом пропила.</p>
+
+    <div class="grid">
+      <div class="card no-print">
+        <h2>Параметры заготовки</h2>
+        <div class="row">
+          <div>
+            <label for="stockLen">Длина доски (мм)</label>
+            <input id="stockLen" type="number" value="6000" min="100" step="10" />
+          </div>
+          <div>
+            <label for="kerf">Пропил пилы (мм)</label>
+            <input id="kerf" type="number" value="4" min="0" max="50" step="0.5" />
+          </div>
+        </div>
+
+        <h2>Отрезки</h2>
+        <div class="row">
+          <div>
+            <label for="partLen">Длина (мм)</label>
+            <input id="partLen" type="number" placeholder="например, 1850" min="1" />
+          </div>
+          <div>
+            <label for="partQty">Количество (шт)</label>
+            <input id="partQty" type="number" value="4" min="1" />
+          </div>
+        </div>
+        <button class="btn" type="button" id="addPartBtn" style="width:100%">+ Добавить отрезок</button>
+
+        <div class="parts-list" id="partsList"></div>
+
+        <button class="btn primary" type="button" id="calcBtn" style="width:100%">Рассчитать раскрой</button>
+        <div class="msg" id="statusMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>Результат и карта раскроя</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="k">Нужно досок</div>
+            <div class="v" id="boardsCount">0</div>
+          </div>
+          <div class="stat">
+            <div class="k">Использовано</div>
+            <div class="v" id="usedPct">0%</div>
+          </div>
+          <div class="stat">
+            <div class="k">Суммарный остаток</div>
+            <div class="v" id="wasteTotal">0 мм</div>
+          </div>
+        </div>
+
+        <div id="boardsWrap"></div>
+
+        <div class="actions no-print">
+          <button class="btn" type="button" id="copyBtn">Копировать отчёт</button>
+          <button class="btn" type="button" id="printBtn">Печать</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const palette = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#059669'];
+    let parts = [
+      { id: 1, len: 1850, qty: 4 },
+      { id: 2, len: 1200, qty: 5 },
+      { id: 3, len: 750, qty: 6 }
+    ];
+    let lastReport = '';
+
+    function renderParts() {
+      const el = document.getElementById('partsList');
+      el.innerHTML = '';
+      parts.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'part-item';
+        div.innerHTML = `
+          <div><strong>${p.len} мм</strong> <span style="color:#5c6370">× ${p.qty} шт</span></div>
+          <input type="number" min="1" value="${p.qty}" data-idx="${idx}" class="qty-input" />
+          <button class="btn small danger" type="button" data-del="${idx}">✕</button>
+        `;
+        el.appendChild(div);
+      });
+
+      el.querySelectorAll('.qty-input').forEach(inp => {
+        inp.addEventListener('change', e => {
+          const i = Number(e.target.dataset.idx);
+          const v = Math.max(1, Number(e.target.value) || 1);
+          parts[i].qty = v;
+          calculate();
+        });
+      });
+
+      el.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const i = Number(e.target.dataset.del);
+          parts.splice(i, 1);
+          renderParts();
+          calculate();
+        });
+      });
+    }
+
+    function calculate() {
+      const stockLen = Math.max(1, Number(document.getElementById('stockLen').value) || 6000);
+      const kerf = Math.max(0, Number(document.getElementById('kerf').value) || 0);
+      const statusEl = document.getElementById('statusMsg');
+
+      const expanded = [];
+      for (const p of parts) {
+        if (p.len + kerf > stockLen && p.len > stockLen) {
+          statusEl.className = 'msg warn';
+          statusEl.textContent = `Отрезок ${p.len} мм длиннее заготовки ${stockLen} мм.`;
+          return;
+        }
+        for (let i = 0; i < p.qty; i++) expanded.push(p.len);
+      }
+
+      expanded.sort((a, b) => b - a);
+      const bins = [];
+
+      for (const len of expanded) {
+        let bestIdx = -1;
+        let bestRem = Infinity;
+
+        for (let i = 0; i < bins.length; i++) {
+          const b = bins[i];
+          const need = b.cuts.length === 0 ? len : kerf + len;
+          if (need <= b.rem) {
+            const after = b.rem - need;
+            if (after < bestRem) {
+              bestRem = after;
+              bestIdx = i;
+            }
+          }
+        }
+
+        if (bestIdx === -1) {
+          if (len > stockLen) {
+            statusEl.className = 'msg warn';
+            statusEl.textContent = `Отрезок ${len} мм не помещается в доску ${stockLen} мм.`;
+            return;
+          }
+          bins.push({ cuts: [len], rem: stockLen - len });
+        } else {
+          const b = bins[bestIdx];
+          const need = b.cuts.length === 0 ? len : kerf + len;
+          b.cuts.push(len);
+          b.rem -= need;
+        }
+      }
+
+      const totalStock = bins.length * stockLen;
+      const totalCuts = expanded.reduce((s, x) => s + x, 0);
+      const totalWaste = bins.reduce((s, b) => s + b.rem, 0);
+      const usedPct = totalStock ? Math.round((totalCuts / totalStock) * 100) : 0;
+
+      document.getElementById('boardsCount').textContent = bins.length;
+      document.getElementById('usedPct').textContent = `${usedPct}%`;
+      document.getElementById('wasteTotal').textContent = `${Math.round(totalWaste)} мм`;
+
+      const colorMap = new Map();
+      parts.forEach((p, i) => colorMap.set(p.len, palette[i % palette.length]));
+
+      const wrap = document.getElementById('boardsWrap');
+      wrap.innerHTML = '';
+
+      const lines = [`Распил Про: досок ${bins.length} шт по ${stockLen} мм (пропил ${kerf} мм), остаток ${Math.round(totalWaste)} мм`];
+
+      bins.forEach((b, i) => {
+        const card = document.createElement('div');
+        card.className = 'board';
+        card.innerHTML = `
+          <div class="board-head">
+            <strong>Доска #${i + 1}</strong>
+            <span>Остаток: <strong>${Math.round(b.rem)} мм</strong></span>
+          </div>
+          <div class="bar"></div>
+        `;
+        const bar = card.querySelector('.bar');
+        b.cuts.forEach((cut, idx) => {
+          if (idx > 0 && kerf > 0) {
+            const k = document.createElement('div');
+            k.className = 'kerf';
+            bar.appendChild(k);
+          }
+          const seg = document.createElement('div');
+          seg.className = 'seg';
+          seg.style.width = `${(cut / stockLen) * 100}%`;
+          seg.style.background = colorMap.get(cut) || '#2563eb';
+          seg.textContent = `${cut}`;
+          bar.appendChild(seg);
+        });
+        wrap.appendChild(card);
+        lines.push(`#${i + 1}: ${b.cuts.join(' + ')} (остаток ${Math.round(b.rem)} мм)`);
+      });
+
+      lastReport = lines.join('\n');
+      statusEl.className = 'msg';
+      statusEl.textContent = 'Расчёт обновлён.';
+    }
+
+    document.getElementById('addPartBtn').addEventListener('click', () => {
+      const len = Number(document.getElementById('partLen').value);
+      const qty = Math.max(1, Number(document.getElementById('partQty').value) || 1);
+      if (!len || len <= 0) return;
+      parts.push({ id: Date.now(), len, qty });
+      document.getElementById('partLen').value = '';
+      renderParts();
+      calculate();
+    });
+
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+    document.getElementById('stockLen').addEventListener('change', calculate);
+    document.getElementById('kerf').addEventListener('change', calculate);
+
+    document.getElementById('printBtn').addEventListener('click', () => window.print());
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(lastReport);
+        document.getElementById('statusMsg').textContent = 'Отчёт скопирован.';
+      } catch {
+        document.getElementById('statusMsg').textContent = 'Не удалось скопировать автоматически.';
+      }
+    });
+
+    renderParts();
+    calculate();
+  </script>
+</body>
+</html>
