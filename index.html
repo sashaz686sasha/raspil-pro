@@ -33,7 +33,7 @@
     .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
     .grid {
       display: grid;
-      grid-template-columns: 410px 1fr;
+      grid-template-columns: 400px 1fr;
       gap: 16px;
       align-items: start;
     }
@@ -65,7 +65,7 @@
       background: #fff;
     }
     textarea {
-      min-height: 130px;
+      min-height: 96px;
       resize: vertical;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 13px;
@@ -80,9 +80,10 @@
       border: 1px solid var(--line);
       background: #fff;
       color: var(--text);
-      padding: 8px 12px;
+      padding: 8px 11px;
       border-radius: 8px;
       cursor: pointer;
+      font-size: 13px;
     }
     .btn.primary {
       background: var(--accent);
@@ -109,11 +110,17 @@
       background: #fafbfc;
       font-size: 13px;
     }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
     .stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .stat {
       border: 1px solid var(--line);
@@ -123,6 +130,16 @@
     }
     .stat .k { font-size: 12px; color: var(--muted); }
     .stat .v { font-size: 20px; font-weight: 700; margin-top: 2px; }
+    .summary-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fafbfc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      margin-bottom: 14px;
+      white-space: pre-line;
+    }
     .board {
       border: 1px solid var(--line);
       border-radius: 10px;
@@ -173,7 +190,7 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
-      margin-top: 12px;
+      margin-top: 8px;
     }
     .msg {
       margin-top: 8px;
@@ -197,7 +214,7 @@
 <body>
   <div class="wrap">
     <h1>Распил Про</h1>
-    <p class="sub">Калькулятор линейного раскроя доски и профиля с массовой вставкой из Excel и учётом пропила.</p>
+    <p class="sub">Калькулятор линейного раскроя доски и профиля с вставкой из Excel и выгрузкой отчётов.</p>
 
     <div class="grid">
       <div class="card no-print">
@@ -210,10 +227,10 @@
         </div>
 
         <hr />
-        <h2>Заготовки (доски / хлысты)</h2>
+        <h2>Заготовки (доски)</h2>
         <div class="row">
           <div>
-            <label for="stockLen">Длина заготовки (мм)</label>
+            <label for="stockLen">Длина доски (мм)</label>
             <input id="stockLen" type="number" value="6000" min="100" step="10" />
           </div>
           <div>
@@ -225,25 +242,25 @@
         <div class="stock-list" id="stockList"></div>
 
         <hr />
-        <h2>Вставка отрезков из Excel</h2>
-        <label for="excelInput">Вставьте 2 столбца (длина и количество, через Tab, пробел или точку с запятой)</label>
-        <textarea id="excelInput" placeholder="4800&#9;6&#10;3696&#9;4&#10;3666&#9;3"></textarea>
-        <div class="actions" style="margin-top:8px; margin-bottom:10px;">
-          <button class="btn" type="button" id="importExcelBtn" style="flex:1">Заменить список из таблицы</button>
+        <h2>Отрезки из Excel</h2>
+        <label for="excelInput">Вставьте 2 столбца: длина и количество</label>
+        <textarea id="excelInput" placeholder="2400&#9;3&#10;1500&#9;4&#10;950&#9;2"></textarea>
+        <div class="actions">
+          <button class="btn" type="button" id="importExcelBtn" style="flex:1">Загрузить из таблицы</button>
           <button class="btn" type="button" id="clearPartsBtn">Очистить</button>
         </div>
 
-        <div class="row">
+        <div class="row" style="margin-top:10px;">
           <div>
             <label for="partLen">Длина отрезка (мм)</label>
-            <input id="partLen" type="number" placeholder="например, 1850" min="1" />
+            <input id="partLen" type="number" placeholder="например, 1800" min="1" />
           </div>
           <div>
             <label for="partQty">Количество (шт)</label>
             <input id="partQty" type="number" value="1" min="1" />
           </div>
         </div>
-        <button class="btn" type="button" id="addPartBtn" style="width:100%">+ Добавить один отрезок</button>
+        <button class="btn" type="button" id="addPartBtn" style="width:100%">+ Добавить отрезок</button>
         <div class="parts-list" id="partsList"></div>
 
         <button class="btn primary" type="button" id="calcBtn" style="width:100%">Рассчитать раскрой</button>
@@ -252,13 +269,22 @@
 
       <div class="card">
         <h2>Результат и карта раскроя</h2>
+
+        <div class="toolbar no-print">
+          <button class="btn" type="button" id="dlCsvBtn">Скачать Excel (.CSV)</button>
+          <button class="btn" type="button" id="dlJsonBtn">Скачать проект (.JSON)</button>
+          <button class="btn" type="button" id="dlTxtBtn">Скачать отчёт (.TXT)</button>
+          <button class="btn" type="button" id="dlPdfBtn">Скачать PDF</button>
+          <button class="btn" type="button" id="copyBtn">Копировать</button>
+        </div>
+
         <div class="stats">
           <div class="stat">
             <div class="k">Нужно заготовок</div>
             <div class="v" id="boardsCount">0</div>
           </div>
           <div class="stat">
-            <div class="k">Использовано</div>
+            <div class="k">Польза</div>
             <div class="v" id="usedPct">0%</div>
           </div>
           <div class="stat">
@@ -267,12 +293,8 @@
           </div>
         </div>
 
+        <div class="summary-box" id="summaryBox"></div>
         <div id="boardsWrap"></div>
-
-        <div class="actions no-print">
-          <button class="btn" type="button" id="copyBtn">Копировать отчёт</button>
-          <button class="btn" type="button" id="printBtn">Печать</button>
-        </div>
       </div>
     </div>
   </div>
@@ -281,21 +303,18 @@
     const palette = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#059669'];
 
     let stocks = [
-      { len: 6000, qty: 0 } // qty = 0 означает бесконечный запас этой длины
+      { len: 6000, qty: 0 },
+      { len: 4000, qty: 0 },
+      { len: 3000, qty: 0 }
     ];
 
     let parts = [
-      { len: 4800, qty: 6 },
-      { len: 3696, qty: 4 },
-      { len: 3666, qty: 3 },
-      { len: 3656, qty: 1 },
-      { len: 3470, qty: 6 },
-      { len: 2082, qty: 4 },
-      { len: 1734, qty: 2 },
-      { len: 1111, qty: 2 }
+      { len: 2400, qty: 3 },
+      { len: 1500, qty: 4 },
+      { len: 950, qty: 2 }
     ];
 
-    let lastReport = '';
+    let lastCalc = null;
 
     function syncTextarea() {
       document.getElementById('excelInput').value = parts
@@ -318,9 +337,8 @@
       });
       el.querySelectorAll('[data-sdel]').forEach(btn => {
         btn.addEventListener('click', e => {
-          const i = Number(e.target.dataset.sdel);
           if (stocks.length === 1) return;
-          stocks.splice(i, 1);
+          stocks.splice(Number(e.target.dataset.sdel), 1);
           renderStocks();
           calculate();
         });
@@ -340,20 +358,16 @@
         `;
         el.appendChild(div);
       });
-
       el.querySelectorAll('.qty-input').forEach(inp => {
         inp.addEventListener('change', e => {
-          const i = Number(e.target.dataset.idx);
-          parts[i].qty = Math.max(1, Number(e.target.value) || 1);
+          parts[Number(e.target.dataset.idx)].qty = Math.max(1, Number(e.target.value) || 1);
           syncTextarea();
           calculate();
         });
       });
-
       el.querySelectorAll('[data-del]').forEach(btn => {
         btn.addEventListener('click', e => {
-          const i = Number(e.target.dataset.del);
-          parts.splice(i, 1);
+          parts.splice(Number(e.target.dataset.del), 1);
           renderParts();
           syncTextarea();
           calculate();
@@ -362,30 +376,38 @@
     }
 
     function parseExcelText(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const parsed = [];
-      for (const line of lines) {
-        const cols = line.split(/[\t;,]+|\s+/).filter(Boolean);
-        const len = Number(cols[0]);
-        const qty = cols.length > 1 ? Number(cols[1]) : 1;
-        if (Number.isFinite(len) && len > 0 && Number.isFinite(qty) && qty > 0) {
-          parsed.push({ len: Math.round(len), qty: Math.round(qty) });
-        }
-      }
-      return parsed;
+      return text.split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(line => {
+          const cols = line.split(/[\t;,]+|\s+/).filter(Boolean);
+          const len = Number(cols[0]);
+          const qty = cols.length > 1 ? Number(cols[1]) : 1;
+          return (Number.isFinite(len) && len > 0 && Number.isFinite(qty) && qty > 0)
+            ? { len: Math.round(len), qty: Math.round(qty) }
+            : null;
+        })
+        .filter(Boolean);
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
     }
 
     function calculate() {
       const kerf = Math.max(0, Number(document.getElementById('kerf').value) || 0);
       const statusEl = document.getElementById('statusMsg');
       const wrap = document.getElementById('boardsWrap');
+      const summaryEl = document.getElementById('summaryBox');
       wrap.innerHTML = '';
-
-      if (!stocks.length) {
-        statusEl.className = 'msg warn';
-        statusEl.textContent = 'Добавьте хотя бы одну заготовку.';
-        return;
-      }
 
       const expanded = [];
       for (const p of parts) {
@@ -396,8 +418,8 @@
         document.getElementById('boardsCount').textContent = '0';
         document.getElementById('usedPct').textContent = '0%';
         document.getElementById('wasteTotal').textContent = '0 мм';
-        statusEl.className = 'msg warn';
-        statusEl.textContent = 'Список отрезков пуст — вставьте данные из Excel.';
+        summaryEl.textContent = 'Нет отрезков для расчёта.';
+        lastCalc = null;
         return;
       }
 
@@ -405,11 +427,10 @@
       const tooLong = expanded.find(len => len > maxStockLen);
       if (tooLong) {
         statusEl.className = 'msg warn';
-        statusEl.textContent = `Отрезок ${tooLong} мм длиннее самой большой заготовки (${maxStockLen} мм).`;
+        statusEl.textContent = `Отрезок ${tooLong} мм длиннее самой большой доски (${maxStockLen} мм).`;
         return;
       }
 
-      // Копия пула доступных заготовок
       const pool = [];
       const unlimitedStocks = stocks.filter(s => !s.qty || s.qty <= 0).sort((a, b) => a.len - b.len);
       for (const s of stocks) {
@@ -426,7 +447,6 @@
         let bestBin = null;
         let bestRem = Infinity;
 
-        // Сначала ищем место в уже открытых досках (Best Fit Decreasing)
         for (const b of bins) {
           const need = b.cuts.length === 0 ? len : kerf + len;
           if (need <= b.rem && (b.rem - need) < bestRem) {
@@ -436,7 +456,6 @@
         }
 
         if (!bestBin) {
-          // Берём подходящую заготовку из лимитированного пула
           const poolIdx = pool
             .map((b, idx) => ({ b, idx }))
             .filter(({ b }) => b.stockLen >= len)
@@ -461,12 +480,29 @@
       }
 
       const totalStock = bins.reduce((s, b) => s + b.stockLen, 0);
-      const totalCuts = expanded.length - shortage
-        ? bins.reduce((s, b) => s + b.cuts.reduce((a, c) => a + c, 0), 0)
-        : 0;
+      const totalCuts = bins.reduce((s, b) => s + b.cuts.reduce((a, c) => a + c, 0), 0);
       const totalWaste = bins.reduce((s, b) => s + b.rem, 0);
-      const usedPct = totalStock ? Math.round((totalCuts / totalStock) * 100) : 0;
+      const totalPieces = bins.reduce((s, b) => s + b.cuts.length, 0);
+      const totalKerfs = bins.reduce((s, b) => s + Math.max(0, b.cuts.length - 1), 0);
+      const usedPct = totalStock ? ((totalCuts / totalStock) * 100).toFixed(1) : '0.0';
+      const wastePct = totalStock ? ((totalWaste / totalStock) * 100).toFixed(1) : '0.0';
 
+      const usedByLen = new Map();
+      bins.forEach(b => usedByLen.set(b.stockLen, (usedByLen.get(b.stockLen) || 0) + 1));
+      const stockSummary = [...usedByLen.entries()]
+        .sort((a, b) => b[0] - a[0])
+        .map(([len, cnt]) => `${len} x ${cnt} шт. = ${len * cnt} мм`)
+        .join('\n');
+
+      const summaryText = [
+        `Использовано заготовок:\n${stockSummary}`,
+        `Польза: ${usedPct}%`,
+        `Отрезки: ${totalPieces} шт. (${totalCuts} мм)`,
+        `Остатки: ${wastePct}% (${Math.round(totalWaste)} мм)`,
+        `Количество разрезов: ${totalKerfs}`
+      ].join('\n');
+
+      summaryEl.textContent = summaryText;
       document.getElementById('boardsCount').textContent = bins.length;
       document.getElementById('usedPct').textContent = `${usedPct}%`;
       document.getElementById('wasteTotal').textContent = `${Math.round(totalWaste)} мм`;
@@ -474,7 +510,7 @@
       const colorMap = new Map();
       parts.forEach((p, i) => colorMap.set(p.len, palette[i % palette.length]));
 
-      const lines = [`Распил Про: заготовок ${bins.length} шт (пропил ${kerf} мм), остаток ${Math.round(totalWaste)} мм`];
+      const lines = [`Распил Про — отчёт раскроя (пропил ${kerf} мм)`, summaryText, ''];
 
       bins.forEach((b, i) => {
         const card = document.createElement('div');
@@ -504,14 +540,11 @@
         lines.push(`#${i + 1} [${b.stockLen}]: ${b.cuts.join(' + ')} (остаток ${Math.round(b.rem)} мм)`);
       });
 
-      lastReport = lines.join('\n');
-      if (shortage > 0) {
-        statusEl.className = 'msg warn';
-        statusEl.textContent = `Не хватило заготовок для ${shortage} отрезков — увеличьте количество или добавьте запас.`;
-      } else {
-        statusEl.className = 'msg';
-        statusEl.textContent = 'Расчёт обновлён.';
-      }
+      lastCalc = { kerf, stocks, parts, bins, reportText: lines.join('\n') };
+      statusEl.className = shortage ? 'msg warn' : 'msg';
+      statusEl.textContent = shortage
+        ? `Не хватило заготовок для ${shortage} отрезков.`
+        : 'Расчёт обновлён.';
     }
 
     document.getElementById('addStockBtn').addEventListener('click', () => {
@@ -525,12 +558,7 @@
 
     document.getElementById('importExcelBtn').addEventListener('click', () => {
       const parsed = parseExcelText(document.getElementById('excelInput').value);
-      if (!parsed.length) {
-        const msg = document.getElementById('statusMsg');
-        msg.className = 'msg warn';
-        msg.textContent = 'Не удалось распознать строки. Формат: длина и количество.';
-        return;
-      }
+      if (!parsed.length) return;
       parts = parsed;
       renderParts();
       calculate();
@@ -556,10 +584,32 @@
 
     document.getElementById('calcBtn').addEventListener('click', calculate);
     document.getElementById('kerf').addEventListener('change', calculate);
-    document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+    document.getElementById('dlCsvBtn').addEventListener('click', () => {
+      if (!lastCalc) return;
+      const rows = ['Заготовка_№;Длина_заготовки_мм;Отрезки_мм;Остаток_мм'];
+      lastCalc.bins.forEach((b, i) => {
+        rows.push(`${i + 1};${b.stockLen};"${b.cuts.join(' + ')}";${Math.round(b.rem)}`);
+      });
+      downloadFile('\uFEFF' + rows.join('\n'), 'raspil-pro.csv', 'text/csv;charset=utf-8;');
+    });
+
+    document.getElementById('dlJsonBtn').addEventListener('click', () => {
+      if (!lastCalc) return;
+      downloadFile(JSON.stringify(lastCalc, null, 2), 'raspil-pro-project.json', 'application/json;charset=utf-8;');
+    });
+
+    document.getElementById('dlTxtBtn').addEventListener('click', () => {
+      if (!lastCalc) return;
+      downloadFile(lastCalc.reportText, 'raspil-pro-report.txt', 'text/plain;charset=utf-8;');
+    });
+
+    document.getElementById('dlPdfBtn').addEventListener('click', () => window.print());
+
     document.getElementById('copyBtn').addEventListener('click', async () => {
+      if (!lastCalc) return;
       try {
-        await navigator.clipboard.writeText(lastReport);
+        await navigator.clipboard.writeText(lastCalc.reportText);
         document.getElementById('statusMsg').textContent = 'Отчёт скопирован.';
       } catch {
         document.getElementById('statusMsg').textContent = 'Не удалось скопировать автоматически.';
