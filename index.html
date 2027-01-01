@@ -13,6 +13,10 @@
       --line: #e1e4ea;
       --accent: #1f6feb;
       --accent-soft: #eef5ff;
+      --btn-bg: #dbeafe;
+      --btn-hover: #bfdbfe;
+      --btn-border: #93c5fd;
+      --btn-text: #1e3a8a;
       --ok: #1a7f37;
       --warn: #9a6700;
     }
@@ -77,47 +81,44 @@
       margin-bottom: 10px;
     }
     .btn {
-      border: 1px solid #b6c2d4;
-      background:
-        repeating-linear-gradient(
-          -45deg,
-          #ffffff,
-          #ffffff 7px,
-          #f1f5fb 7px,
-          #f1f5fb 14px
-        );
-      color: var(--text);
+      border: 1px solid var(--btn-border);
+      background: var(--btn-bg);
+      color: var(--btn-text);
       padding: 10px 14px;
       border-radius: 10px;
       cursor: pointer;
       font-size: 14px;
       font-weight: 600;
-      box-shadow: 0 1px 2px rgba(24, 26, 31, 0.06);
-      transition: transform 0.08s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
     }
     .btn:hover {
-      border-color: var(--accent);
-      box-shadow: 0 3px 8px rgba(31, 111, 235, 0.14);
+      background: var(--btn-hover);
+      border-color: #60a5fa;
     }
     .btn:active {
       transform: translateY(1px);
     }
     .btn.primary {
-      background:
-        repeating-linear-gradient(
-          -45deg,
-          #1f6feb,
-          #1f6feb 8px,
-          #2c7cf5 8px,
-          #2c7cf5 16px
-        );
+      background: var(--accent);
       border-color: #1756b8;
       color: #fff;
       font-weight: 700;
       padding: 11px 16px;
     }
+    .btn.primary:hover {
+      background: #1858bd;
+      border-color: #134696;
+    }
     .btn.small { padding: 5px 9px; font-size: 12px; }
-    .btn.danger { color: #b42318; border-color: #e5b4b0; }
+    .btn.danger {
+      background: #fee2e2;
+      color: #b42318;
+      border-color: #fca5a5;
+    }
+    .btn.danger:hover {
+      background: #fecaca;
+      border-color: #f87171;
+    }
     .stock-list, .parts-list {
       display: flex;
       flex-direction: column;
@@ -185,13 +186,7 @@
       border-radius: 6px;
       overflow: hidden;
       border: 1px solid #cbd2dc;
-      background: repeating-linear-gradient(
-        45deg,
-        #f1f3f6,
-        #f1f3f6 8px,
-        #e5e9f0 8px,
-        #e5e9f0 16px
-      );
+      background: #eef2f6;
     }
     .seg {
       display: flex;
@@ -328,321 +323,4 @@
     const palette = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#059669'];
 
     let stocks = [
-      { len: 6000, qty: 0 }
-    ];
-
-    let parts = [
-      { len: 2400, qty: 3 },
-      { len: 1500, qty: 4 },
-      { len: 950, qty: 2 }
-    ];
-
-    let lastCalc = null;
-
-    function syncTextarea() {
-      document.getElementById('excelInput').value = parts
-        .map(p => `${p.len}\t${p.qty}`)
-        .join('\n');
-    }
-
-    function renderStocks() {
-      const el = document.getElementById('stockList');
-      el.innerHTML = '';
-      stocks.forEach((s, i) => {
-        const div = document.createElement('div');
-        div.className = 'item-row';
-        div.innerHTML = `
-          <div><strong>${s.len} мм</strong></div>
-          <div style="color:#5c6370">${s.qty > 0 ? s.qty + ' шт' : 'без лимита'}</div>
-          <button class="btn small danger" type="button" data-sdel="${i}">✕</button>
-        `;
-        el.appendChild(div);
-      });
-      el.querySelectorAll('[data-sdel]').forEach(btn => {
-        btn.addEventListener('click', e => {
-          if (stocks.length === 1) return;
-          stocks.splice(Number(e.target.dataset.sdel), 1);
-          renderStocks();
-          calculate();
-        });
-      });
-    }
-
-    function renderParts() {
-      const el = document.getElementById('partsList');
-      el.innerHTML = '';
-      parts.forEach((p, idx) => {
-        const div = document.createElement('div');
-        div.className = 'item-row';
-        div.innerHTML = `
-          <div><strong>${p.len} мм</strong></div>
-          <input type="number" min="1" value="${p.qty}" data-idx="${idx}" class="qty-input" />
-          <button class="btn small danger" type="button" data-del="${idx}">✕</button>
-        `;
-        el.appendChild(div);
-      });
-      el.querySelectorAll('.qty-input').forEach(inp => {
-        inp.addEventListener('change', e => {
-          parts[Number(e.target.dataset.idx)].qty = Math.max(1, Number(e.target.value) || 1);
-          syncTextarea();
-          calculate();
-        });
-      });
-      el.querySelectorAll('[data-del]').forEach(btn => {
-        btn.addEventListener('click', e => {
-          parts.splice(Number(e.target.dataset.del), 1);
-          renderParts();
-          syncTextarea();
-          calculate();
-        });
-      });
-    }
-
-    function parseExcelText(text) {
-      return text.split(/\r?\n/)
-        .map(l => l.trim())
-        .filter(Boolean)
-        .map(line => {
-          const cols = line.split(/[\t;,]+|\s+/).filter(Boolean);
-          const len = Number(cols[0]);
-          const qty = cols.length > 1 ? Number(cols[1]) : 1;
-          return (Number.isFinite(len) && len > 0 && Number.isFinite(qty) && qty > 0)
-            ? { len: Math.round(len), qty: Math.round(qty) }
-            : null;
-        })
-        .filter(Boolean);
-    }
-
-    function downloadFile(content, filename, mime) {
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    function calculate() {
-      const kerf = Math.max(0, Number(document.getElementById('kerf').value) || 0);
-      const statusEl = document.getElementById('statusMsg');
-      const wrap = document.getElementById('boardsWrap');
-      const summaryEl = document.getElementById('summaryBox');
-      wrap.innerHTML = '';
-
-      const expanded = [];
-      for (const p of parts) {
-        for (let i = 0; i < p.qty; i++) expanded.push(p.len);
-      }
-
-      if (!expanded.length) {
-        document.getElementById('boardsCount').textContent = '0';
-        document.getElementById('usedPct').textContent = '0%';
-        document.getElementById('wasteTotal').textContent = '0 мм';
-        summaryEl.textContent = 'Нет отрезков для расчёта.';
-        lastCalc = null;
-        return;
-      }
-
-      const maxStockLen = Math.max(...stocks.map(s => s.len));
-      const tooLong = expanded.find(len => len > maxStockLen);
-      if (tooLong) {
-        statusEl.className = 'msg warn';
-        statusEl.textContent = `Отрезок ${tooLong} мм длиннее самой большой доски (${maxStockLen} мм).`;
-        return;
-      }
-
-      const pool = [];
-      const unlimitedStocks = stocks.filter(s => !s.qty || s.qty <= 0).sort((a, b) => a.len - b.len);
-      for (const s of stocks) {
-        if (s.qty > 0) {
-          for (let i = 0; i < s.qty; i++) pool.push({ stockLen: s.len, cuts: [], rem: s.len });
-        }
-      }
-
-      expanded.sort((a, b) => b - a);
-      const bins = [];
-      let shortage = 0;
-
-      for (const len of expanded) {
-        let bestBin = null;
-        let bestRem = Infinity;
-
-        for (const b of bins) {
-          const need = b.cuts.length === 0 ? len : kerf + len;
-          if (need <= b.rem && (b.rem - need) < bestRem) {
-            bestRem = b.rem - need;
-            bestBin = b;
-          }
-        }
-
-        if (!bestBin) {
-          const poolIdx = pool
-            .map((b, idx) => ({ b, idx }))
-            .filter(({ b }) => b.stockLen >= len)
-            .sort((a, b) => a.stockLen - b.stockLen)[0]?.idx;
-
-          if (poolIdx !== undefined) {
-            bestBin = pool.splice(poolIdx, 1)[0];
-            bins.push(bestBin);
-          } else if (unlimitedStocks.length) {
-            const chosen = unlimitedStocks.find(s => s.len >= len) || unlimitedStocks[unlimitedStocks.length - 1];
-            bestBin = { stockLen: chosen.len, cuts: [], rem: chosen.len };
-            bins.push(bestBin);
-          } else {
-            shortage++;
-            continue;
-          }
-        }
-
-        const need = bestBin.cuts.length === 0 ? len : kerf + len;
-        bestBin.cuts.push(len);
-        bestBin.rem -= need;
-      }
-
-      const totalStock = bins.reduce((s, b) => s + b.stockLen, 0);
-      const totalCuts = bins.reduce((s, b) => s + b.cuts.reduce((a, c) => a + c, 0), 0);
-      const totalWaste = bins.reduce((s, b) => s + b.rem, 0);
-      const totalPieces = bins.reduce((s, b) => s + b.cuts.length, 0);
-      const totalKerfs = bins.reduce((s, b) => s + Math.max(0, b.cuts.length - 1), 0);
-      const usedPct = totalStock ? ((totalCuts / totalStock) * 100).toFixed(1) : '0.0';
-      const wastePct = totalStock ? ((totalWaste / totalStock) * 100).toFixed(1) : '0.0';
-
-      const usedByLen = new Map();
-      bins.forEach(b => usedByLen.set(b.stockLen, (usedByLen.get(b.stockLen) || 0) + 1));
-      const stockSummary = [...usedByLen.entries()]
-        .sort((a, b) => b[0] - a[0])
-        .map(([len, cnt]) => `${len} x ${cnt} шт. = ${len * cnt} мм`)
-        .join('\n');
-
-      const summaryText = [
-        `Использовано заготовок:\n${stockSummary}`,
-        `Польза: ${usedPct}%`,
-        `Отрезки: ${totalPieces} шт. (${totalCuts} мм)`,
-        `Остатки: ${wastePct}% (${Math.round(totalWaste)} мм)`,
-        `Количество разрезов: ${totalKerfs}`
-      ].join('\n');
-
-      summaryEl.textContent = summaryText;
-      document.getElementById('boardsCount').textContent = bins.length;
-      document.getElementById('usedPct').textContent = `${usedPct}%`;
-      document.getElementById('wasteTotal').textContent = `${Math.round(totalWaste)} мм`;
-
-      const colorMap = new Map();
-      parts.forEach((p, i) => colorMap.set(p.len, palette[i % palette.length]));
-
-      const lines = [`Распил Про — отчёт раскроя (пропил ${kerf} мм)`, summaryText, ''];
-
-      bins.forEach((b, i) => {
-        const card = document.createElement('div');
-        card.className = 'board';
-        card.innerHTML = `
-          <div class="board-head">
-            <strong>Заготовка #${i + 1} (${b.stockLen} мм)</strong>
-            <span>Остаток: <strong>${Math.round(b.rem)} мм</strong></span>
-          </div>
-          <div class="bar"></div>
-        `;
-        const bar = card.querySelector('.bar');
-        b.cuts.forEach((cut, idx) => {
-          if (idx > 0 && kerf > 0) {
-            const k = document.createElement('div');
-            k.className = 'kerf';
-            bar.appendChild(k);
-          }
-          const seg = document.createElement('div');
-          seg.className = 'seg';
-          seg.style.width = `${(cut / b.stockLen) * 100}%`;
-          seg.style.background = colorMap.get(cut) || '#2563eb';
-          seg.textContent = `${cut}`;
-          bar.appendChild(seg);
-        });
-        wrap.appendChild(card);
-        lines.push(`#${i + 1} [${b.stockLen}]: ${b.cuts.join(' + ')} (остаток ${Math.round(b.rem)} мм)`);
-      });
-
-      lastCalc = { kerf, stocks, parts, bins, reportText: lines.join('\n') };
-      statusEl.className = shortage ? 'msg warn' : 'msg';
-      statusEl.textContent = shortage
-        ? `Не хватило заготовок для ${shortage} отрезков.`
-        : 'Расчёт обновлён.';
-    }
-
-    document.getElementById('addStockBtn').addEventListener('click', () => {
-      const len = Number(document.getElementById('stockLen').value);
-      const qty = Math.max(0, Number(document.getElementById('stockQty').value) || 0);
-      if (!len || len <= 0) return;
-      stocks.push({ len: Math.round(len), qty: Math.round(qty) });
-      renderStocks();
-      calculate();
-    });
-
-    document.getElementById('importExcelBtn').addEventListener('click', () => {
-      const parsed = parseExcelText(document.getElementById('excelInput').value);
-      if (!parsed.length) return;
-      parts = parsed;
-      renderParts();
-      calculate();
-    });
-
-    document.getElementById('clearPartsBtn').addEventListener('click', () => {
-      parts = [];
-      document.getElementById('excelInput').value = '';
-      renderParts();
-      calculate();
-    });
-
-    document.getElementById('addPartBtn').addEventListener('click', () => {
-      const len = Number(document.getElementById('partLen').value);
-      const qty = Math.max(1, Number(document.getElementById('partQty').value) || 1);
-      if (!len || len <= 0) return;
-      parts.push({ len: Math.round(len), qty: Math.round(qty) });
-      document.getElementById('partLen').value = '';
-      renderParts();
-      syncTextarea();
-      calculate();
-    });
-
-    document.getElementById('calcBtn').addEventListener('click', calculate);
-    document.getElementById('kerf').addEventListener('change', calculate);
-
-    document.getElementById('dlCsvBtn').addEventListener('click', () => {
-      if (!lastCalc) return;
-      const rows = ['Заготовка_№;Длина_заготовки_мм;Отрезки_мм;Остаток_мм'];
-      lastCalc.bins.forEach((b, i) => {
-        rows.push(`${i + 1};${b.stockLen};"${b.cuts.join(' + ')}";${Math.round(b.rem)}`);
-      });
-      downloadFile('\uFEFF' + rows.join('\n'), 'raspil-pro.csv', 'text/csv;charset=utf-8;');
-    });
-
-    document.getElementById('dlJsonBtn').addEventListener('click', () => {
-      if (!lastCalc) return;
-      downloadFile(JSON.stringify(lastCalc, null, 2), 'raspil-pro-project.json', 'application/json;charset=utf-8;');
-    });
-
-    document.getElementById('dlTxtBtn').addEventListener('click', () => {
-      if (!lastCalc) return;
-      downloadFile(lastCalc.reportText, 'raspil-pro-report.txt', 'text/plain;charset=utf-8;');
-    });
-
-    document.getElementById('dlPdfBtn').addEventListener('click', () => window.print());
-
-    document.getElementById('copyBtn').addEventListener('click', async () => {
-      if (!lastCalc) return;
-      try {
-        await navigator.clipboard.writeText(lastCalc.reportText);
-        document.getElementById('statusMsg').textContent = 'Отчёт скопирован.';
-      } catch {
-        document.getElementById('statusMsg').textContent = 'Не удалось скопировать автоматически.';
-      }
-    });
-
-    renderStocks();
-    renderParts();
-    syncTextarea();
-    calculate();
-  </script>
-</body>
-</html>
+      { len
