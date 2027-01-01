@@ -18,7 +18,8 @@
       --btn-border: #93c5fd;
       --btn-text: #1e3a8a;
       --ok: #1a7f37;
-      --warn: #9a6700;
+      --warn: #b45309;
+      --err: #b42318;
     }
     * { box-sizing: border-box; }
     body {
@@ -69,7 +70,7 @@
       background: #fff;
     }
     textarea {
-      min-height: 96px;
+      min-height: 104px;
       resize: vertical;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 13px;
@@ -95,9 +96,7 @@
       background: var(--btn-hover);
       border-color: #60a5fa;
     }
-    .btn:active {
-      transform: translateY(1px);
-    }
+    .btn:active { transform: translateY(1px); }
     .btn.primary {
       background: var(--accent);
       border-color: #1756b8;
@@ -112,7 +111,7 @@
     .btn.small { padding: 5px 9px; font-size: 12px; }
     .btn.danger {
       background: #fee2e2;
-      color: #b42318;
+      color: var(--err);
       border-color: #fca5a5;
     }
     .btn.danger:hover {
@@ -127,7 +126,7 @@
     }
     .item-row {
       display: grid;
-      grid-template-columns: 1fr 90px auto;
+      grid-template-columns: 1fr 96px auto;
       gap: 8px;
       align-items: center;
       padding: 6px 8px;
@@ -213,12 +212,14 @@
       margin-top: 8px;
     }
     .msg {
-      margin-top: 8px;
+      margin-top: 10px;
       font-size: 13px;
       color: var(--ok);
-      min-height: 18px;
+      min-height: 20px;
+      font-weight: 500;
     }
-    .warn { color: var(--warn); }
+    .msg.warn { color: var(--warn); }
+    .msg.err { color: var(--err); }
     hr {
       border: none;
       border-top: 1px solid var(--line);
@@ -258,7 +259,10 @@
             <input id="stockQty" type="number" value="0" min="0" />
           </div>
         </div>
-        <button class="btn" type="button" id="addStockBtn" style="width:100%">+ Добавить заготовку</button>
+        <div class="actions" style="margin-top:0;">
+          <button class="btn" type="button" id="addStockBtn" style="flex:1">+ Добавить заготовку</button>
+          <button class="btn" type="button" id="resetStockBtn">Сброс 6000</button>
+        </div>
         <div class="stock-list" id="stockList"></div>
 
         <hr />
@@ -267,6 +271,7 @@
         <textarea id="excelInput" placeholder="2400&#9;3&#10;1500&#9;4&#10;950&#9;2"></textarea>
         <div class="actions">
           <button class="btn" type="button" id="importExcelBtn" style="flex:1">Загрузить из таблицы</button>
+          <button class="btn" type="button" id="appendExcelBtn">Добавить к списку</button>
           <button class="btn" type="button" id="clearPartsBtn">Очистить</button>
         </div>
 
@@ -322,5 +327,388 @@
   <script>
     const palette = ['#2563eb', '#0d9488', '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#059669'];
 
-    let stocks = [
-      { len
+    let stocks = [{ len: 6000, qty: 0 }];
+    let parts = [
+      { len: 2400, qty: 3 },
+      { len: 1500, qty: 4 },
+      { len: 950, qty: 2 }
+    ];
+    let lastCalc = null;
+
+    function setStatus(text, type = '') {
+      const el = document.getElementById('statusMsg');
+      el.className = 'msg' + (type ? ' ' + type : '');
+      el.textContent = text;
+    }
+
+    function syncTextarea() {
+      document.getElementById('excelInput').value = parts
+        .map(p => `${p.len}\t${p.qty}`)
+        .join('\n');
+    }
+
+    function renderStocks() {
+      const el = document.getElementById('stockList');
+      el.innerHTML = '';
+      stocks.forEach((s, i) => {
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        div.innerHTML = `
+          <div><strong>${s.len} мм</strong></div>
+          <div style="color:#5c6370">${s.qty > 0 ? s.qty + ' шт' : 'без лимита'}</div>
+          <button class="btn small danger" type="button" data-sdel="${i}" title="Удалить">✕</button>
+        `;
+        el.appendChild(div);
+      });
+      el.querySelectorAll('[data-sdel]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const i = Number(e.target.dataset.sdel);
+          if (stocks.length === 1) {
+            setStatus('Нужна хотя бы одна заготовка в списке.', 'warn');
+            return;
+          }
+          stocks.splice(i, 1);
+          renderStocks();
+          calculate();
+          setStatus('Заготовка удалена.');
+        });
+      });
+    }
+
+    function renderParts() {
+      const el = document.getElementById('partsList');
+      el.innerHTML = '';
+      parts.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'item-row';
+        div.innerHTML = `
+          <div><strong>${p.len} мм</strong></div>
+          <input type="number" min="1" value="${p.qty}" data-idx="${idx}" class="qty-input" />
+          <button class="btn small danger" type="button" data-del="${idx}" title="Удалить">✕</button>
+        `;
+        el.appendChild(div);
+      });
+      el.querySelectorAll('.qty-input').forEach(inp => {
+        inp.addEventListener('change', e => {
+          parts[Number(e.target.dataset.idx)].qty = Math.max(1, Math.round(Number(e.target.value) || 1));
+          syncTextarea();
+          calculate();
+        });
+      });
+      el.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          parts.splice(Number(e.target.dataset.del), 1);
+          renderParts();
+          syncTextarea();
+          calculate();
+        });
+      });
+    }
+
+    function parseExcelText(text) {
+      return text.split(/\r?\n/)
+        .map(l => l.trim())
+        .filter(Boolean)
+        .map(line => {
+          const normalized = line.replace(/,/g, '.');
+          const cols = normalized.split(/[\t;]+|\s+/).filter(Boolean);
+          const len = Number(cols[0]);
+          const qty = cols.length > 1 ? Number(cols[1]) : 1;
+          return (Number.isFinite(len) && len > 0 && Number.isFinite(qty) && qty > 0)
+            ? { len: Math.round(len), qty: Math.round(qty) }
+            : null;
+        })
+        .filter(Boolean);
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function calculate() {
+      const kerf = Math.max(0, Number(document.getElementById('kerf').value) || 0);
+      const wrap = document.getElementById('boardsWrap');
+      const summaryEl = document.getElementById('summaryBox');
+      wrap.innerHTML = '';
+
+      if (!stocks.length) {
+        setStatus('Добавьте хотя бы одну заготовку.', 'err');
+        return;
+      }
+
+      const expanded = [];
+      for (const p of parts) {
+        for (let i = 0; i < p.qty; i++) expanded.push(p.len);
+      }
+
+      if (!expanded.length) {
+        document.getElementById('boardsCount').textContent = '0';
+        document.getElementById('usedPct').textContent = '0%';
+        document.getElementById('wasteTotal').textContent = '0 мм';
+        summaryEl.textContent = 'Нет отрезков для расчёта.';
+        lastCalc = null;
+        setStatus('Список отрезков пуст — загрузите данные из таблицы или добавьте отрезок.', 'warn');
+        return;
+      }
+
+      const maxStockLen = Math.max(...stocks.map(s => s.len));
+      const tooLong = expanded.filter(len => len > maxStockLen);
+      if (tooLong.length) {
+        const uniqueTooLong = [...new Set(tooLong)].join(', ');
+        document.getElementById('boardsCount').textContent = '0';
+        document.getElementById('usedPct').textContent = '0%';
+        document.getElementById('wasteTotal').textContent = '0 мм';
+        summaryEl.textContent = `Ошибка: отрезки (${uniqueTooLong} мм) длиннее максимальной заготовки (${maxStockLen} мм).`;
+        lastCalc = null;
+        setStatus(`Добавьте заготовку длиннее ${Math.max(...tooLong)} мм.`, 'err');
+        return;
+      }
+
+      const pool = [];
+      const unlimitedStocks = stocks.filter(s => !s.qty || s.qty <= 0).sort((a, b) => a.len - b.len);
+      for (const s of stocks) {
+        if (s.qty > 0) {
+          for (let i = 0; i < s.qty; i++) pool.push({ stockLen: s.len, cuts: [], rem: s.len });
+        }
+      }
+
+      expanded.sort((a, b) => b - a);
+      const bins = [];
+      let shortage = 0;
+
+      for (const len of expanded) {
+        let bestBin = null;
+        let bestRem = Infinity;
+
+        for (const b of bins) {
+          const need = b.cuts.length === 0 ? len : kerf + len;
+          if (need <= b.rem && (b.rem - need) < bestRem) {
+            bestRem = b.rem - need;
+            bestBin = b;
+          }
+        }
+
+        if (!bestBin) {
+          const poolIdx = pool
+            .map((b, idx) => ({ b, idx }))
+            .filter(({ b }) => b.stockLen >= len)
+            .sort((a, b) => a.stockLen - b.stockLen)[0]?.idx;
+
+          if (poolIdx !== undefined) {
+            bestBin = pool.splice(poolIdx, 1)[0];
+            bins.push(bestBin);
+          } else if (unlimitedStocks.length) {
+            const chosen = unlimitedStocks.find(s => s.len >= len) || unlimitedStocks[unlimitedStocks.length - 1];
+            bestBin = { stockLen: chosen.len, cuts: [], rem: chosen.len };
+            bins.push(bestBin);
+          } else {
+            shortage++;
+            continue;
+          }
+        }
+
+        const need = bestBin.cuts.length === 0 ? len : kerf + len;
+        bestBin.cuts.push(len);
+        bestBin.rem -= need;
+      }
+
+      const totalStock = bins.reduce((s, b) => s + b.stockLen, 0);
+      const totalCuts = bins.reduce((s, b) => s + b.cuts.reduce((a, c) => a + c, 0), 0);
+      const totalWaste = bins.reduce((s, b) => s + b.rem, 0);
+      const totalPieces = bins.reduce((s, b) => s + b.cuts.length, 0);
+      const totalKerfs = bins.reduce((s, b) => s + Math.max(0, b.cuts.length - 1), 0);
+      const usedPct = totalStock ? ((totalCuts / totalStock) * 100).toFixed(1) : '0.0';
+      const wastePct = totalStock ? ((totalWaste / totalStock) * 100).toFixed(1) : '0.0';
+
+      const usedByLen = new Map();
+      bins.forEach(b => usedByLen.set(b.stockLen, (usedByLen.get(b.stockLen) || 0) + 1));
+      const stockSummary = [...usedByLen.entries()]
+        .sort((a, b) => b[0] - a[0])
+        .map(([len, cnt]) => `${len} x ${cnt} шт. = ${len * cnt} мм`)
+        .join('\n');
+
+      const summaryText = [
+        `Использовано заготовок:\n${stockSummary || 'нет'}`,
+        `Польза: ${usedPct}%`,
+        `Отрезки: ${totalPieces} шт. (${totalCuts} мм)`,
+        `Остатки: ${wastePct}% (${Math.round(totalWaste)} мм)`,
+        `Количество разрезов: ${totalKerfs}`
+      ].join('\n');
+
+      summaryEl.textContent = summaryText;
+      document.getElementById('boardsCount').textContent = bins.length;
+      document.getElementById('usedPct').textContent = `${usedPct}%`;
+      document.getElementById('wasteTotal').textContent = `${Math.round(totalWaste)} мм`;
+
+      const colorMap = new Map();
+      parts.forEach((p, i) => colorMap.set(p.len, palette[i % palette.length]));
+
+      const lines = [`Распил Про — отчёт раскроя (пропил ${kerf} мм)`, summaryText, ''];
+
+      bins.forEach((b, i) => {
+        const card = document.createElement('div');
+        card.className = 'board';
+        card.innerHTML = `
+          <div class="board-head">
+            <strong>Заготовка #${i + 1} (${b.stockLen} мм)</strong>
+            <span>Остаток: <strong>${Math.round(b.rem)} мм</strong></span>
+          </div>
+          <div class="bar"></div>
+        `;
+        const bar = card.querySelector('.bar');
+        b.cuts.forEach((cut, idx) => {
+          if (idx > 0 && kerf > 0) {
+            const k = document.createElement('div');
+            k.className = 'kerf';
+            bar.appendChild(k);
+          }
+          const seg = document.createElement('div');
+          seg.className = 'seg';
+          seg.style.width = `${(cut / b.stockLen) * 100}%`;
+          seg.style.background = colorMap.get(cut) || '#2563eb';
+          seg.textContent = `${cut}`;
+          bar.appendChild(seg);
+        });
+        wrap.appendChild(card);
+        lines.push(`#${i + 1} [${b.stockLen}]: ${b.cuts.join(' + ')} (остаток ${Math.round(b.rem)} мм)`);
+      });
+
+      lastCalc = { kerf, stocks, parts, bins, reportText: lines.join('\n') };
+      if (shortage > 0) {
+        setStatus(`Не хватило лимитированных заготовок для ${shortage} отрезков.`, 'warn');
+      } else {
+        setStatus(`Расчёт готов: ${bins.length} заготовок, ${totalPieces} отрезков.`);
+      }
+    }
+
+    document.getElementById('addStockBtn').addEventListener('click', () => {
+      const len = Math.round(Number(document.getElementById('stockLen').value));
+      const qty = Math.max(0, Math.round(Number(document.getElementById('stockQty').value) || 0));
+      if (!len || len < 100) {
+        setStatus('Укажите длину заготовки от 100 мм.', 'err');
+        return;
+      }
+      const existing = stocks.find(s => s.len === len);
+      if (existing) {
+        existing.qty = (existing.qty === 0 || qty === 0) ? 0 : existing.qty + qty;
+      } else {
+        stocks.push({ len, qty });
+      }
+      renderStocks();
+      calculate();
+      setStatus(`Заготовка ${len} мм добавлена.`);
+    });
+
+    document.getElementById('resetStockBtn').addEventListener('click', () => {
+      stocks = [{ len: 6000, qty: 0 }];
+      renderStocks();
+      calculate();
+      setStatus('Заготовки сброшены на 6000 мм.');
+    });
+
+    document.getElementById('importExcelBtn').addEventListener('click', () => {
+      const parsed = parseExcelText(document.getElementById('excelInput').value);
+      if (!parsed.length) {
+        setStatus('Не удалось прочитать строки. Формат: длина и количество.', 'err');
+        return;
+      }
+      parts = parsed;
+      renderParts();
+      calculate();
+      setStatus(`Загружено позиций: ${parsed.length}.`);
+    });
+
+    document.getElementById('appendExcelBtn').addEventListener('click', () => {
+      const parsed = parseExcelText(document.getElementById('excelInput').value);
+      if (!parsed.length) {
+        setStatus('Не удалось прочитать строки для добавления.', 'err');
+        return;
+      }
+      for (const item of parsed) {
+        const found = parts.find(p => p.len === item.len);
+        if (found) found.qty += item.qty;
+        else parts.push(item);
+      }
+      renderParts();
+      syncTextarea();
+      calculate();
+      setStatus(`Добавлено позиций: ${parsed.length}.`);
+    });
+
+    document.getElementById('clearPartsBtn').addEventListener('click', () => {
+      parts = [];
+      document.getElementById('excelInput').value = '';
+      renderParts();
+      calculate();
+      setStatus('Список отрезков очищен.', 'warn');
+    });
+
+    document.getElementById('addPartBtn').addEventListener('click', () => {
+      const len = Math.round(Number(document.getElementById('partLen').value));
+      const qty = Math.max(1, Math.round(Number(document.getElementById('partQty').value) || 1));
+      if (!len || len <= 0) {
+        setStatus('Введите длину отрезка больше 0.', 'err');
+        return;
+      }
+      const found = parts.find(p => p.len === len);
+      if (found) found.qty += qty;
+      else parts.push({ len, qty });
+      document.getElementById('partLen').value = '';
+      renderParts();
+      syncTextarea();
+      calculate();
+      setStatus(`Добавлен отрезок ${len} мм × ${qty} шт.`);
+    });
+
+    document.getElementById('calcBtn').addEventListener('click', calculate);
+    document.getElementById('kerf').addEventListener('change', calculate);
+
+    document.getElementById('dlCsvBtn').addEventListener('click', () => {
+      if (!lastCalc) return setStatus('Сначала выполните расчёт.', 'warn');
+      const rows = ['Заготовка_№;Длина_заготовки_мм;Отрезки_мм;Остаток_мм'];
+      lastCalc.bins.forEach((b, i) => {
+        rows.push(`${i + 1};${b.stockLen};"${b.cuts.join(' + ')}";${Math.round(b.rem)}`);
+      });
+      downloadFile('\uFEFF' + rows.join('\n'), 'raspil-pro.csv', 'text/csv;charset=utf-8;');
+      setStatus('Файл raspil-pro.csv скачан.');
+    });
+
+    document.getElementById('dlJsonBtn').addEventListener('click', () => {
+      if (!lastCalc) return setStatus('Сначала выполните расчёт.', 'warn');
+      downloadFile(JSON.stringify(lastCalc, null, 2), 'raspil-pro-project.json', 'application/json;charset=utf-8;');
+      setStatus('Файл raspil-pro-project.json скачан.');
+    });
+
+    document.getElementById('dlTxtBtn').addEventListener('click', () => {
+      if (!lastCalc) return setStatus('Сначала выполните расчёт.', 'warn');
+      downloadFile(lastCalc.reportText, 'raspil-pro-report.txt', 'text/plain;charset=utf-8;');
+      setStatus('Файл raspil-pro-report.txt скачан.');
+    });
+
+    document.getElementById('dlPdfBtn').addEventListener('click', () => window.print());
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      if (!lastCalc) return setStatus('Сначала выполните расчёт.', 'warn');
+      try {
+        await navigator.clipboard.writeText(lastCalc.reportText);
+        setStatus('Отчёт скопирован в буфер обмена.');
+      } catch {
+        setStatus('Не удалось скопировать автоматически.', 'err');
+      }
+    });
+
+    renderStocks();
+    renderParts();
+    syncTextarea();
+    calculate();
+  </script>
+</body>
+</html>
